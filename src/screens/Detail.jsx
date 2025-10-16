@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Checkbox } from "react-native-paper";
 
-export default function MemoDetail() {
+export default function Detail() {
   return (
     <View style={styles.container}>
       <View style={styles.headerArea}>

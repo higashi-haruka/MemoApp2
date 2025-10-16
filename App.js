@@ -1,7 +1,7 @@
-import React from "react";
-import { StyleSheet, View } from "react-native";
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import Login from "./src/screens/Login";
+import Login from './src/screens/List';
 
 export default function App() {
   return (
