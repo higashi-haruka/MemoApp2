@@ -1,15 +1,60 @@
-import React from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image } from 'react-native';
 
 //コンポーネント本体
 export default function Login() {
+  // useStateの宣言
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const [isIdFocused, setIsIdFocused] = useState(false);
+  const [isPassFocused, setIsPassFocused] = useState(false);
+
+  //loginボタン押下時
+  const login = () => {
+    console.log('ログインボタンが押されました。');
+  };
+
   return (
     <View style={styles.container}>
+      <Image source={require('../../assets/icon.png')} style={{ width: 200, height: 200 }} />
+
       <View style={styles.inputArea}>
-        <TextInput style={styles.textInput} placeholder='ID' />
-        <TextInput style={styles.textInput} placeholder='PASSWORD' />
+        <TextInput
+          onFocus={() => setIsIdFocused(true)}
+          onBlur={() => setIsIdFocused(false)}
+          style={[
+            styles.textInput,
+            {
+              borderColor: isIdFocused ? '#60a5fa' : '#d1d5db',
+              backgroundColor: isIdFocused ? '#eff6ff' : '#f9fafb',
+            },
+          ]}
+          value={id}
+          autoCorrect={false}
+          onChangeText={(text) => {
+            setId(text);
+          }}
+          placeholder='ID'
+        />
+        <TextInput
+          onFocus={() => setIsPassFocused(true)}
+          onBlur={() => setIsPassFocused(false)}
+          style={[
+            styles.textInput,
+            {
+              borderColor: isPassFocused ? '#60a5fa' : '#d1d5db',
+              backgroundColor: isPassFocused ? '#eff6ff' : '#f9fafb',
+            },
+          ]}
+          value={password}
+          autoCorrect={false}
+          onChangeText={(text) => {
+            setPassword(text);
+          }}
+          placeholder='PASSWORD'
+        />
       </View>
-      <TouchableOpacity style={[styles.button, styles.loginButton]}>
+      <TouchableOpacity style={[styles.button, styles.loginButton]} onPress={login}>
         <Text style={styles.loginText}>Login</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.button}>
@@ -30,13 +75,22 @@ const styles = StyleSheet.create({
     margin: 20, // 要素の外側の余白
   },
   textInput: {
+    borderWidth: 1,
+    padding: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: '#78350f',
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 3,
     margin: 7,
     paddingHorizontal: 10, // 要素の内側の余白（左右）
     height: 43, // 高さ
     width: 320, // 幅
     borderRadius: 6, // 要素の境界の外側の角を丸める
     backgroundColor: '#eee',
-    fontSize: 18, // 文字の大きさ
   },
   button: {
     alignItems: 'center',

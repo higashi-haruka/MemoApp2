@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import Login from './src/screens/List';
+import Login from './src/screens/Edit';
 
 export default function App() {
   return (

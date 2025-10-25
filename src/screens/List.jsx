@@ -1,5 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList } from 'react-native';
+import { Calendar } from 'react-native-calendars';
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Modal from 'react-native-modal';
+import SimpleLineIcons from '@expo/vector-icons/SimpleLineIcons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 //リスト詳細
 const MEMO = [
@@ -22,39 +29,129 @@ export default function List() {
   //リストのレンダリング
   const renderItem = ({ item }) => {
     return (
-      <View style={styles.item}>
-        <Text style={styles.day}>{item.day}</Text>
-        <Text style={styles.memoTitle}>{item.title}</Text>
+      <View>
+        <TouchableOpacity
+          style={styles.item}
+          onPress={() => {
+            memoDetail(item.id);
+          }}
+        >
+          <Text style={styles.day}>{item.day}</Text>
+          <Text style={styles.memoTitle}>{item.title}</Text>
+        </TouchableOpacity>
       </View>
     );
+  };
+
+  //表示フラグ
+  const [isVisible, setIsVisible] = useState(false);
+  const [isListView, setIsListView] = useState(true);
+
+  //ソート順
+  const [sortOrder, setSortOrder] = useState('asc');
+
+  //ソート順切替ボタン押下時
+  const toggleSort = () => {
+    console.log('ソート順切替ボタンが押されました。');
+    setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    // 実際のソート処理呼び出しはここで行う
+    // onSortChange && onSortChange(newOrder);
+  };
+
+  //searchボタン押下時
+  const search = () => {
+    console.log('searchボタンが押されました。');
+  };
+
+  //新規作成ボタン押下時
+  const newMemo = () => {
+    console.log('新規作成ボタンが押されました。');
+  };
+
+  //logoutボタン押下時
+  const logout = () => {
+    console.log('logoutボタンが押されました。');
+  };
+
+  //memoDetailボタン押下時
+  const memoDetail = (id) => {
+    console.log(id + '番のmemoDetailボタンが押されました。');
   };
 
   return (
     <View style={styles.container}>
       <View style={styles.headerArea}>
         <Text style={styles.headerTitle}>記録一覧</Text>
-        <View style={styles.searchArea}>
-          <TextInput style={styles.textInput} placeholder='search' />
-          <TouchableOpacity style={styles.searchButton}>
-            <Text>search</Text>
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity style={styles.newButton}>
-          <Text>new</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.logoutButton}>
-          <Text>logout</Text>
-        </TouchableOpacity>
-      </View>
 
-      <FlatList
-        style={styles.memoListArea}
-        data={MEMO}
-        renderItem={renderItem}
-        keyExtractor={(item, index) => {
-          return index.toString();
-        }}
-      />
+        <TouchableOpacity onPress={toggleSort} style={styles.sortButton}>
+          <MaterialCommunityIcons
+            name={
+              sortOrder === 'asc' ? 'sort-clock-ascending-outline' : 'sort-clock-descending-outline'
+            }
+            size={24}
+            color='black'
+          />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setIsVisible(true)} style={styles.menuButton}>
+          <SimpleLineIcons name='menu' size={24} color='black' />
+        </TouchableOpacity>
+
+        <Modal
+          isVisible={isVisible}
+          onBackdropPress={() => setIsVisible(false)}
+          onBackButtonPress={() => setIsVisible(false)}
+          style={styles.menu}
+        >
+          <View style={styles.menuContent}>
+            <View style={styles.searchArea}>
+              <TextInput style={styles.textInput} placeholder='search' />
+              <Ionicons
+                style={styles.searchButton}
+                onPress={search}
+                name='search-sharp'
+                size={24}
+                color='#bbb'
+              />
+            </View>
+            <TouchableOpacity
+              style={styles.button}
+              onPress={() => [
+                setIsListView(isListView === true ? false : true),
+                setIsVisible(false),
+              ]}
+            ></TouchableOpacity>
+
+            <TouchableOpacity onPress={() => [setIsVisible(false), /* 新規作成画面へ */ newMemo()]}>
+              <Text style={styles.menuText}>新規作成</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                (setIsVisible(false) /* ログアウト処理 */, logout());
+              }}
+            >
+              <Text style={styles.menuText}>ログアウト</Text>
+            </TouchableOpacity>
+          </View>
+        </Modal>
+      </View>
+      {isListView === true ? (
+        <FlatList
+          style={styles.memoListArea}
+          data={MEMO}
+          renderItem={renderItem}
+          keyExtractor={(item, index) => {
+            return index.toString();
+          }}
+        />
+      ) : (
+        <Calendar
+          firstDay={0} // 0: 日曜始まり, 1: 月曜始まり
+          markedDates={{
+            '2025-10-22': { marked: true, dotColor: 'green' },
+          }}
+          onDayPress={(day) => console.log(day.dateString)}
+        />
+      )}
 
       <View style={styles.totalArea}>
         <Text style={styles.title}>TOTAL</Text>
@@ -95,6 +192,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     maxWidth: '100%',
     overflow: 'hidden',
+
+    paddingTop: 50,
     padding: 10,
     width: '100%',
     backgroundColor: '#d3c893ff',
@@ -108,15 +207,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
     backgroundColor: '#eee',
+    borderRadius: 50, // 要素の境界の外側の角を丸める。
   },
   searchButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#5dacbd',
     height: 50,
     width: 50,
-    borderRadius: 50, // 要素の境界の外側の角を丸める。
   },
+  sortButton: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    bottom: 15, // 要素が起点の下からどれだけ離れているかを示します
+    right: 70, // 要素が起点の右からどれだけ離れているかを示します
+    height: 50,
+    width: 50,
+  },
+  menuButton: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    bottom: 15, // 要素が起点の下からどれだけ離れているかを示します
+    right: 20, // 要素が起点の右からどれだけ離れているかを示します
+    height: 50,
+    width: 50,
+  },
+  menu: { justifyContent: 'flex-start', alignItems: 'flex-end', margin: 0 },
+  menuContent: {
+    marginTop: 56,
+    marginRight: 12,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 12,
+    width: 160,
+    elevation: 6,
+  },
+  menuText: { fontSize: 18, paddingVertical: 8 },
   memoListArea: { flex: 1, width: '100%' },
   item: {
     margin: 10,
