@@ -1,8 +1,18 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  Image,
+  ImageBackground,
+} from 'react-native';
 
 //コンポーネント本体
-export default function Login() {
+export default function Login({ navigation }) {
+  // 状態管理
+  const [count, setCount] = useState(0);
   // useStateの宣言
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
@@ -11,12 +21,36 @@ export default function Login() {
 
   //loginボタン押下時
   const login = () => {
-    console.log('ログインボタンが押されました。');
+    navigation.navigate('List');
   };
 
+  // 例１
+  useEffect(() => {
+    // 画面がレンダリングされた後、一度だけ実行される
+    console.log('一度しか実行されないよ！');
+  }, []);
+
+  // 例2
+  useEffect(() => {
+    // 状態管理している「count」が更新されるたびに実行される
+    console.log(`count=${count}`);
+  }, [count]);
+
   return (
-    <View style={styles.container}>
-      <Image source={require('../../assets/icon.png')} style={{ width: 200, height: 200 }} />
+    <ImageBackground
+      source={require('../../assets/dot-ribbon.png')} // 背景画像
+      style={styles.background}
+      imageStyle={styles.image} // 画像自体のスタイル（オプション）
+    >
+      {/* <View style={styles.container}> */}
+      {/* ボタンを押すたびにカウント+1 */}
+      {/* <Button onPress={() => setCount(count + 1)} title={'カウント'} /> */}
+      {/* </View> */}
+
+      <Image
+        source={require('../../assets/ridelog-logo-clear-removebg-preview.png')}
+        style={{ width: 350, height: 350 }}
+      />
 
       <View style={styles.inputArea}>
         <TextInput
@@ -60,14 +94,23 @@ export default function Login() {
       <TouchableOpacity style={styles.button}>
         <Text style={styles.createUserText}>New User？</Text>
       </TouchableOpacity>
-    </View>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  background: {
+    flex: 1,
+    resizeMode: 'cover',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  image: {
+    opacity: 0.5,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#c3e0abff',
+    backgroundColor: '#ffffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -79,7 +122,7 @@ const styles = StyleSheet.create({
     padding: 12,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#78350f',
+    color: '#2b1f00ff',
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
@@ -101,7 +144,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   loginButton: {
-    backgroundColor: '#c57b5bff',
+    backgroundColor: '#977945ff',
     marginBottom: 10,
   },
   loginText: {

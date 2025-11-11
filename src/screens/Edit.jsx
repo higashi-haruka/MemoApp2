@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -15,26 +15,43 @@ import {
 } from 'react-native';
 import { Checkbox } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Foundation from '@expo/vector-icons/Foundation';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import 'react-native-get-random-values';
 import * as ImagePicker from 'expo-image-picker';
-import { v4 as uuidv4 } from 'uuid';
+import Modal from 'react-native-modal';
 
-export default function Egit() {
+export default function Egit({ navigation }) {
+  // ヘッダーの設定
+  useEffect(() => {
+    navigation?.setOptions({
+      headerRight: () => {
+        return (
+          <View style={{ flexDirection: 'row', gap: 15 }}>
+            <TouchableOpacity onPress={back}>
+              <Ionicons name='arrow-back-circle-outline' size={24} color='black' />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={confirm}>
+              <Ionicons name='checkbox-outline' size={24} color='black' />
+            </TouchableOpacity>
+          </View>
+        );
+      },
+    });
+  }, [navigation]);
+
   //表示フラグ
   const [isVisible, setIsVisible] = useState(false);
-
-  //モードフラグ
-  const [isnew, setIsNew] = useState(false);
 
   //backボタン押下時
   const back = () => {
     console.log('backボタンが押されました。');
+    navigation.navigate('Detail');
   };
 
   //confirmボタン押下時
   const confirm = () => {
-    console.log('confirmボタンが押されました。');
+    navigation.navigate('Detail');
   };
 
   const [date, setDate] = useState(new Date());
@@ -76,46 +93,98 @@ export default function Egit() {
 
   //画像選択ボタン押下時
   const pickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('権限が必要');
-      return;
-    }
+    console.log('== pickImage START ==');
 
-    // 画像選択
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaType.Images,
-      quality: 0.8,
-    });
-    if (!res.canceled) {
-      const asset = res.assets?.[0];
-      setItems((prev) => [...prev, { id: uuidv4(), uri: asset.uri, comment: '' }]);
+    try {
+      console.log('requesting permission...');
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      console.log('permission result:', perm);
+
+      if (!perm || !perm.granted) {
+        console.log('permission not granted, returning');
+        Alert.alert('権限が必要です', '写真ライブラリへのアクセスを許可してください。');
+        return;
+      }
+
+      console.log('launching image library...');
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaType
+          ? ImagePicker.MediaType.Images
+          : ImagePicker.MediaType?.Images,
+        quality: 0.8,
+      });
+      console.log('after launchImageLibraryAsync, result:', res);
+
+      // 古いバージョンや環境差で構造が違うことがあるため保険処理
+      if (!res) {
+        console.warn('no result returned from picker');
+        return;
+      }
+
+      // Cancel 判定のログ
+      if (typeof res.canceled !== 'undefined') {
+        console.log('res.canceled:', res.canceled);
+      } else if (typeof res.cancelled !== 'undefined') {
+        console.log('res.cancelled (alt):', res.cancelled);
+      }
+
+      if (!res.canceled && !(res.cancelled === true)) {
+        const asset = res.assets?.[0] ?? res;
+        console.log('asset resolved:', asset);
+        if (asset?.uri) {
+          const id = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+          setItems((prev) => [...prev, { id, uri: asset.uri, comment: '' }]);
+          console.log('item added', asset.uri);
+        } else {
+          console.warn('asset has no uri', asset);
+        }
+      } else {
+        console.log('user cancelled the picker');
+      }
+    } catch (err) {
+      console.error('pickImage threw:', err);
+      Alert.alert('エラー', `画像選択中に例外: ${err?.message ?? String(err)}`);
+    } finally {
+      console.log('== pickImage END ==');
     }
   };
 
   //画像リストのレンダリング
   const renderItem = ({ item }) => (
     <View style={{ flexDirection: 'row', padding: 8 }}>
-      <Image source={{ uri: item.uri }} style={{ width: 100, height: 100 }} />
+      <TouchableOpacity
+        onPress={() => {
+          setSelectedImage(item.uri);
+          setPreviewUri(true);
+        }}
+      >
+        <Image source={{ uri: item.uri }} style={{ width: 100, height: 100 }} />
+      </TouchableOpacity>
       <View style={{ flex: 1, marginLeft: 8 }}>
-        <Text>{item.id}</Text>
+        <TextInput
+          value={item.comment}
+          onChangeText={(t) => updateComment(item.id, t)}
+          placeholder='コメント'
+        />
       </View>
+      <TouchableOpacity onPress={() => removeItem(item.id)} style={{ justifyContent: 'center' }}>
+        <Foundation name='page-delete' size={24} color='black' />
+      </TouchableOpacity>
     </View>
   );
 
+  const [previewUri, setPreviewUri] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null);
+
+  const removeItem = (id) => setItems((prev) => prev.filter((it) => it.id !== id));
+
+  // コメント
+  const updateComment = (id, text) => {
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, comment: text } : it)));
+  };
+
   return (
     <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <Text style={styles.headerTitle}>{isnew ? '新規登録' : '記録詳細'}</Text>
-
-        <TouchableOpacity onPress={back} style={styles.backButton}>
-          <Ionicons name='arrow-back-circle-outline' size={24} color='black' />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={confirm} style={styles.comfirmButton}>
-          <Ionicons name='checkbox-outline' size={24} color='black' />
-        </TouchableOpacity>
-      </View>
-
       <KeyboardAvoidingView behavior='padding' style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16 }}>
           {/* TITLE */}
@@ -210,20 +279,28 @@ export default function Egit() {
           </View>
           {/* PICTURE */}
           <View style={styles.row}>
-            <Text style={styles.label}>PICTURE</Text>
+            <Text style={[styles.label, { alignSelf: 'flex-start' }]}>PICTURE</Text>
             <FlatList
               data={items}
               keyExtractor={(i) => i.id}
               renderItem={renderItem}
               scrollEnabled={false}
             />
+          </View>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <TouchableOpacity onPress={pickImage}>
+              <Text>画像を追加</Text>
+            </TouchableOpacity>
+          </View>
 
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-              <TouchableOpacity onPress={pickImage}>
-                <Text>画像を追加</Text>
+          <Modal isVisible={previewUri} onBackdropPress={() => setPreviewUri(false)}>
+            <View style={styles.modalContent}>
+              {selectedImage && <Image source={{ uri: selectedImage }} style={styles.modalImage} />}
+              <TouchableOpacity onPress={() => setPreviewUri(false)} style={{ marginTop: 8 }}>
+                <Text style={{ color: '#c57b5bff', fontWeight: '700' }}>閉じる</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </Modal>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -312,6 +389,19 @@ const styles = StyleSheet.create({
   tagTextActive: {
     color: '#fff',
     fontWeight: '600',
+  },
+
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    alignItems: 'center',
+  },
+  modalImage: {
+    width: 320,
+    height: 320,
+    resizeMode: 'contain',
+    borderRadius: 8,
   },
 
   inputArea: {

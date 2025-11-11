@@ -1,31 +1,110 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  ImageBackground,
+  SectionList,
+} from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import { useNavigation } from '@react-navigation/native';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Modal from 'react-native-modal';
 import SimpleLineIcons from '@expo/vector-icons/SimpleLineIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-
-//リスト詳細
-const MEMO = [
-  { id: '1', day: '10/14', title: 'example run1' },
-  { id: '2', day: '10/15', title: 'example run2' },
-  { id: '3', day: '10/16', title: 'example run3' },
-  { id: '4', day: '10/17', title: 'example run4' },
-  { id: '1', day: '10/14', title: 'example run1' },
-  { id: '2', day: '10/15', title: 'example run2' },
-  { id: '3', day: '10/16', title: 'example run3' },
-  { id: '4', day: '10/17', title: 'example run4' },
-  { id: '1', day: '10/14', title: 'example run1' },
-  { id: '2', day: '10/15', title: 'example run2' },
-  { id: '3', day: '10/16', title: 'example run3' },
-  { id: '4', day: '10/17', title: 'example run4' },
-];
+import Fontisto from '@expo/vector-icons/Fontisto';
 
 //コンポーネント本体
-export default function List() {
+export default function List({ navigation }) {
+  //リスト詳細(ダミー)
+  const [MEMO, setMEMO] = useState([
+    { id: '1', year: 2025, day: '10/14', title: 'example run1', run: 100, fuel: 5 },
+    { id: '2', year: 2025, day: '10/15', title: 'example run2', run: 150, fuel: 7.5 },
+    { id: '3', year: 2025, day: '10/16', title: 'example run3', run: 200, fuel: 10 },
+    { id: '4', year: 2025, day: '10/17', title: 'example run4', run: 250, fuel: 12.5 },
+    { id: '5', year: 2026, day: '10/14', title: 'example run1', run: 300, fuel: 15 },
+    { id: '6', year: 2026, day: '10/15', title: 'example run2', run: 350, fuel: 17.5 },
+    { id: '7', year: 2026, day: '10/16', title: 'example run3', run: 400, fuel: 20 },
+    { id: '8', year: 2026, day: '10/17', title: 'example run4', run: 150, fuel: 7.5 },
+    { id: '9', year: 2027, day: '10/14', title: 'example run1', run: 250, fuel: 12.5 },
+    { id: '10', year: 2027, day: '10/15', title: 'example run2', run: 300, fuel: 15 },
+    { id: '11', year: 2027, day: '10/16', title: 'example run3', run: 50, fuel: 2.5 },
+    { id: '12', year: 2027, day: '10/17', title: 'example run4', run: 400, fuel: 20 },
+  ]);
+
+  //合計値計算
+  const totalDays = MEMO.length;
+  const totalRun = MEMO.reduce((sum, memo) => sum + memo.run, 0);
+  const totalFuel = MEMO.reduce((sum, memo) => sum + memo.fuel, 0);
+  const avgFuelEfficiency = totalFuel > 0 ? (totalRun / totalFuel).toFixed(2) : 0;
+
+  //日付文字列をDateオブジェクトに変換する関数
+  const parseDay = (year, dayStr) => {
+    const [month, day] = dayStr.split('/').map(Number);
+    return new Date(year, month - 1, day);
+  };
+
+  //年ごとにグループ化する関数
+  const groupByYear = (items) => {
+    const grouped = items.reduce((acc, item) => {
+      if (!acc[item.year]) {
+        acc[item.year] = [];
+      }
+      acc[item.year].push(item);
+      return acc;
+    }, {});
+    // SectionList用の配列に変換
+    return Object.keys(grouped)
+      .sort((a, b) => (sortOrder === 'asc' ? a - b : b - a))
+      .map((year) => ({
+        title: year,
+        data: grouped[year].sort((a, b) =>
+          sortOrder === 'asc'
+            ? parseDay(a.year, a.day) - parseDay(b.year, b.day)
+            : parseDay(b.year, b.day) - parseDay(a.year, a.day),
+        ),
+      }));
+  };
+
+  //ソート順
+  const [sortOrder, setSortOrder] = useState('asc');
+
+  //ソート順切替ボタン押下時
+  const toggleSort = () => {
+    console.log('ソート順切替ボタンが押されました。' + sortOrder);
+    setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+  };
+
+  // ヘッダーの設定
+  useEffect(() => {
+    navigation?.setOptions({
+      headerRight: () => {
+        return (
+          <View style={{ flexDirection: 'row', gap: 15 }}>
+            <TouchableOpacity onPress={toggleSort}>
+              <MaterialCommunityIcons
+                name={
+                  sortOrder === 'asc'
+                    ? 'sort-clock-ascending-outline'
+                    : 'sort-clock-descending-outline'
+                }
+                size={24}
+                color='black'
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setIsVisible(true)}>
+              <SimpleLineIcons name='menu' size={24} color='black' />
+            </TouchableOpacity>
+          </View>
+        );
+      },
+    });
+  }, [sortOrder]);
+
   //リストのレンダリング
   const renderItem = ({ item }) => {
     return (
@@ -36,8 +115,10 @@ export default function List() {
             memoDetail(item.id);
           }}
         >
-          <Text style={styles.day}>{item.day}</Text>
-          <Text style={styles.memoTitle}>{item.title}</Text>
+          <View style={{ flexDirection: 'row' }}>
+            <Text style={styles.day}>{item.day}</Text>
+            <Text style={styles.memoTitle}>{item.title}</Text>
+          </View>
         </TouchableOpacity>
       </View>
     );
@@ -47,17 +128,6 @@ export default function List() {
   const [isVisible, setIsVisible] = useState(false);
   const [isListView, setIsListView] = useState(true);
 
-  //ソート順
-  const [sortOrder, setSortOrder] = useState('asc');
-
-  //ソート順切替ボタン押下時
-  const toggleSort = () => {
-    console.log('ソート順切替ボタンが押されました。');
-    setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    // 実際のソート処理呼び出しはここで行う
-    // onSortChange && onSortChange(newOrder);
-  };
-
   //searchボタン押下時
   const search = () => {
     console.log('searchボタンが押されました。');
@@ -65,37 +135,41 @@ export default function List() {
 
   //新規作成ボタン押下時
   const newMemo = () => {
-    console.log('新規作成ボタンが押されました。');
+    navigation.navigate('Edit', { isNew: true });
   };
 
   //logoutボタン押下時
   const logout = () => {
-    console.log('logoutボタンが押されました。');
+    navigation.navigate('Login');
   };
 
   //memoDetailボタン押下時
   const memoDetail = (id) => {
     console.log(id + '番のmemoDetailボタンが押されました。');
+    try {
+      console.log('navigation ready?', navigation && typeof navigation.navigate === 'function');
+      // ガード: ナビゲータが未準備ならスキップしてログを残す
+      if (!navigation || !navigation.isFocused) {
+        // navigation.isFocused がないランタイムもあるので次のチェックも行う
+        if (!navigation || typeof navigation.navigate !== 'function') {
+          console.warn('navigation not available - skip navigate');
+          return;
+        }
+      }
+      // 明示的に params を渡す（Detail 側で安全に受け取れるようにするため）
+      navigation.navigate('Detail', { id });
+    } catch (err) {
+      console.error('navigate threw', err);
+    }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <Text style={styles.headerTitle}>記録一覧</Text>
-
-        <TouchableOpacity onPress={toggleSort} style={styles.sortButton}>
-          <MaterialCommunityIcons
-            name={
-              sortOrder === 'asc' ? 'sort-clock-ascending-outline' : 'sort-clock-descending-outline'
-            }
-            size={24}
-            color='black'
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setIsVisible(true)} style={styles.menuButton}>
-          <SimpleLineIcons name='menu' size={24} color='black' />
-        </TouchableOpacity>
-
+    <ImageBackground
+      source={require('../../assets/dot-ribbon.png')} // 背景画像
+      style={styles.background}
+      imageStyle={styles.image} // 画像自体のスタイル（オプション）
+    >
+      <View>
         <Modal
           isVisible={isVisible}
           onBackdropPress={() => setIsVisible(false)}
@@ -113,13 +187,16 @@ export default function List() {
                 color='#bbb'
               />
             </View>
+
             <TouchableOpacity
-              style={styles.button}
+              style={styles.menuText}
               onPress={() => [
                 setIsListView(isListView === true ? false : true),
                 setIsVisible(false),
               ]}
-            ></TouchableOpacity>
+            >
+              <Fontisto name={isListView === true ? 'date' : 'list-2'} size={40} color='black' />
+            </TouchableOpacity>
 
             <TouchableOpacity onPress={() => [setIsVisible(false), /* 新規作成画面へ */ newMemo()]}>
               <Text style={styles.menuText}>新規作成</Text>
@@ -135,13 +212,14 @@ export default function List() {
         </Modal>
       </View>
       {isListView === true ? (
-        <FlatList
+        <SectionList
           style={styles.memoListArea}
-          data={MEMO}
+          sections={groupByYear(MEMO, sortOrder)}
           renderItem={renderItem}
-          keyExtractor={(item, index) => {
-            return index.toString();
-          }}
+          keyExtractor={(item) => `${item.year}-${item.day}-${item.id}`}
+          renderSectionHeader={({ section: { title } }) => (
+            <Text style={{ fontSize: 24, fontWeight: 'bold', padding: 10 }}>{title}年</Text>
+          )}
         />
       ) : (
         <Calendar
@@ -157,33 +235,42 @@ export default function List() {
         <Text style={styles.title}>TOTAL</Text>
         <View style={styles.totalDetail}>
           <Text>・Days:</Text>
-          <Text>---</Text>
-          <Text>日</Text>
+          <Text style={styles.valueText}>{totalDays}</Text>
+          <Text style={styles.unitText}>日</Text>
         </View>
         <View style={styles.totalDetail}>
           <Text>・Run:</Text>
-          <Text>---</Text>
-          <Text>km</Text>
+          <Text style={styles.valueText}>{totalRun}</Text>
+          <Text style={styles.unitText}>km</Text>
         </View>
         <View style={styles.totalDetail}>
           <Text>・Fuel:</Text>
-          <Text>---</Text>
-          <Text>L</Text>
+          <Text style={styles.valueText}>{totalFuel}</Text>
+          <Text style={styles.unitText}>L</Text>
         </View>
         <View style={styles.totalDetail}>
           <Text>・燃費:</Text>
-          <Text>---</Text>
-          <Text>km/L</Text>
+          <Text style={styles.valueText}>{avgFuelEfficiency}</Text>
+          <Text style={styles.unitText}>km/L</Text>
         </View>
       </View>
-    </View>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  background: {
+    flex: 1,
+    resizeMode: 'cover',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  image: {
+    opacity: 0.5,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#c3e0abff',
+    backgroundColor: '#f3f1dee8',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -237,7 +324,7 @@ const styles = StyleSheet.create({
   menuContent: {
     marginTop: 56,
     marginRight: 12,
-    backgroundColor: '#fff',
+    backgroundColor: '#b79063bd',
     borderRadius: 8,
     padding: 12,
     width: 160,
@@ -251,33 +338,54 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffffff',
     display: 'flex',
     flexDirection: 'row',
+    borderRadius: 6,
   },
-  day: { margin: 0, padding: 10, backgroundColor: '#eadda0ff', fontSize: 18, marginRight: 10 },
+  day: {
+    margin: 0,
+    padding: 10,
+    backgroundColor: '#ffffffff',
+    fontSize: 18,
+    marginRight: 10,
+    borderRadius: 6,
+  },
   memoTitle: { margin: 0, padding: 10, fontSize: 18 },
-  totalArea: { padding: 10, width: '100%', backgroundColor: '#eadda0ff' },
-  title: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
-  totalDetail: { flexDirection: 'row' },
-  newButton: {
-    position: 'absolute', // これを設定することで、他のコンポーネントに邪魔されず固定することができます。
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#5dacbd',
-    bottom: 40, // 要素が起点の下からどれだけ離れているかを示します
-    right: 80, // 要素が起点の右からどれだけ離れているかを示します
-    height: 50,
-    width: 50,
-    borderRadius: 50, // 要素の境界の外側の角を丸める。
+  totalArea: {
+    borderWidth: 2,
+    borderColor: '#000',
+    borderRadius: 12,
+    padding: 16,
+    margin: 10,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  logoutButton: {
-    position: 'absolute', // これを設定することで、他のコンポーネントに邪魔されず固定することができます。
+
+  title: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#000',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  totalDetail: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#5dacbd',
-    bottom: 40, // 要素が起点の下からどれだけ離れているかを示します
-    right: 20, // 要素が起点の右からどれだけ離れているかを示します
-    height: 50,
-    width: 50,
-    borderRadius: 50, // 要素の境界の外側の角を丸める。
+    justifyContent: 'flex-start',
+    marginVertical: 4,
+    borderBottomWidth: 1,
+    borderStyle: 'dotted', // ドット線
+    borderColor: '#000',
+    paddingBottom: 4,
+  },
+  valueText: {
+    fontWeight: 'bold',
+    color: '#000',
+  },
+  unitText: {
+    color: '#555',
+    marginLeft: 4,
   },
   textInput: {
     margin: 7,
@@ -287,25 +395,5 @@ const styles = StyleSheet.create({
     borderRadius: 6, // 要素の境界の外側の角を丸める
     backgroundColor: '#eee',
     fontSize: 18, // 文字の大きさ
-  },
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 43,
-    width: 300,
-    backgroundColor: '#d3c893ff',
-    borderRadius: 10,
-  },
-  loginButton: {
-    backgroundColor: '#c57b5bff',
-    marginBottom: 10,
-  },
-  loginText: {
-    color: 'white', // 文字の色
-    fontWeight: 'bold', // 文字の太さ
-    fontSize: 16,
-  },
-  createUserText: {
-    color: '#555',
   },
 });

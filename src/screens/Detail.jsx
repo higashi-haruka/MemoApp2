@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,28 +14,50 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import SimpleLineIcons from '@expo/vector-icons/SimpleLineIcons';
 import Modal from 'react-native-modal';
 
-export default function Detail() {
+export default function Detail({ navigation }) {
   //表示フラグ
   const [isVisible, setIsVisible] = useState(false);
+
+  // ヘッダーの設定
+  useEffect(() => {
+    navigation?.setOptions({
+      headerRight: () => {
+        return (
+          <View style={{ flexDirection: 'row', gap: 15 }}>
+            <TouchableOpacity onPress={back}>
+              <Ionicons name='arrow-back-circle-outline' size={24} color='black' />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setIsVisible(true)}>
+              <SimpleLineIcons name='menu' size={24} color='black' />
+            </TouchableOpacity>
+          </View>
+        );
+      },
+    });
+  }, [navigation]);
 
   //backボタン押下時
   const back = () => {
     console.log('backボタンが押されました。');
+    navigation.navigate('List');
   };
 
   //編集ボタン押下時
   const editMemo = () => {
     console.log('編集ボタンが押されました。');
+    navigation.navigate('Edit', { isNew: false });
   };
 
   //削除ボタン押下時
   const deleteMemo = () => {
     console.log('削除ボタンが押されました。');
+    navigation.navigate('List');
   };
 
   //logoutボタン押下時
   const logout = () => {
     console.log('logoutボタンが押されました。');
+    navigation.navigate('Login');
   };
 
   const { width: SCREEN_W } = Dimensions.get('window');
@@ -97,14 +119,16 @@ export default function Detail() {
             style={[styles.headerCellWrapper]}
             onPress={() => {
               setHeaderData(item);
-              setHeaderModalVisible(true);
+              setTimeout(() => setHeaderModalVisible(true), 0);
             }}
           >
             <View style={styles.headerCellInner}>
               <Text style={[styles.headerCellText, { fontSize: 20 }]}>{item.title}</Text>
               <Text style={styles.headerCellText}>{item.date}</Text>
             </View>
-            // タグ群（折返しで表示するパターン）
+
+            {/* タグ群（折返しで表示するパターン） */}
+
             <View style={styles.tagsWrap}>
               {item.tags.map((t, i) => (
                 <View key={`${item.id}-tag-${i}`} style={styles.tagPill}>
@@ -168,45 +192,33 @@ export default function Detail() {
   // メインコンポーネント
   return (
     <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <View style={styles.headerArea}>
-          <Text style={styles.headerTitle}>記録詳細</Text>
-
-          <TouchableOpacity onPress={back} style={styles.backButton}>
-            <Ionicons name='arrow-back-circle-outline' size={24} color='black' />
+      <Modal
+        isVisible={isVisible}
+        onBackdropPress={() => setIsVisible(false)}
+        onBackButtonPress={() => setIsVisible(false)}
+        style={styles.menu}
+      >
+        <View style={styles.menuContent}>
+          <TouchableOpacity onPress={() => [setIsVisible(false), /* 編集画面へ */ editMemo()]}>
+            <Text style={styles.menuText}>編集</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setIsVisible(true)} style={styles.menuButton}>
-            <SimpleLineIcons name='menu' size={24} color='black' />
-          </TouchableOpacity>
-
-          <Modal
-            isVisible={isVisible}
-            onBackdropPress={() => setIsVisible(false)}
-            onBackButtonPress={() => setIsVisible(false)}
-            style={styles.menu}
+          <TouchableOpacity
+            onPress={() => {
+              (setIsVisible(false) /* 削除処理 */, deleteMemo());
+            }}
           >
-            <View style={styles.menuContent}>
-              <TouchableOpacity onPress={() => [setIsVisible(false), /* 編集画面へ */ editMemo()]}>
-                <Text style={styles.menuText}>編集</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  (setIsVisible(false) /* 削除処理 */, deleteMemo());
-                }}
-              >
-                <Text style={styles.menuText}>DELETE</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  (setIsVisible(false) /* ログアウト処理 */, logout());
-                }}
-              >
-                <Text style={styles.menuText}>ログアウト</Text>
-              </TouchableOpacity>
-            </View>
-          </Modal>
+            <Text style={styles.menuText}>DELETE</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              (setIsVisible(false) /* ログアウト処理 */, logout());
+            }}
+          >
+            <Text style={styles.menuText}>ログアウト</Text>
+          </TouchableOpacity>
         </View>
-      </View>
+      </Modal>
+
       <View style={styles.screen}>
         <ImageBackground
           source={require('../../assets/splash-icon.png')}
@@ -229,13 +241,19 @@ export default function Detail() {
             onBackdropPress={() => setHeaderModalVisible(false)}
           >
             <View style={styles.modalContent}>
-              <View style={{ marginTop: 12 }}>
-                <Text>FROM: {headerData.from ?? '---'}</Text>
-                <Text>TO: {headerData.to ?? '---'}</Text>
-                <Text>RUN: {headerData.run ?? '---km'}</Text>
-                <Text>FUEL: {headerData.fuel ?? '---L'}</Text>
-                <Text>【HIGHWAY: {headerData.highway ? 'Yes' : 'No'}】</Text>
-              </View>
+              {headerData ? (
+                <View style={{ marginTop: 12 }}>
+                  <Text>FROM: {headerData.from ?? '---'}</Text>
+                  <Text>TO: {headerData.to ?? '---'}</Text>
+                  <Text>RUN: {headerData.run ?? '---km'}</Text>
+                  <Text>FUEL: {headerData.fuel ?? '---L'}</Text>
+                  <Text>【HIGHWAY: {headerData.highway ? 'Yes' : 'No'}】</Text>
+                </View>
+              ) : (
+                <View style={{ marginTop: 12 }}>
+                  <Text>データがありません</Text>
+                </View>
+              )}
 
               <TouchableOpacity
                 onPress={() => setHeaderModalVisible(false)}
