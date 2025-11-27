@@ -8,6 +8,7 @@ import {
   FlatList,
   Dimensions,
   Image,
+  Alert,
 } from 'react-native';
 import { Checkbox } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -50,14 +51,52 @@ export default function Detail({ navigation }) {
 
   //削除ボタン押下時
   const deleteMemo = () => {
-    console.log('削除ボタンが押されました。');
-    navigation.navigate('List');
+    Alert.alert(
+      '確認', // タイトル
+      'DELETEしますか？', // メッセージ
+      [
+        {
+          text: 'キャンセル',
+          onPress: () => {
+            console.log('キャンセルされました');
+          },
+          style: 'cancel',
+        },
+        {
+          text: 'OK',
+          onPress: () => {
+            console.log('OKが押されました');
+            navigation.navigate('List');
+          },
+        },
+      ],
+      { cancelable: false }, // Androidでバックキーを無効化
+    );
   };
 
   //logoutボタン押下時
   const logout = () => {
-    console.log('logoutボタンが押されました。');
-    navigation.navigate('Login');
+    Alert.alert(
+      '確認', // タイトル
+      'ログアウトしますか？', // メッセージ
+      [
+        {
+          text: 'キャンセル',
+          onPress: () => {
+            console.log('キャンセルされました');
+          },
+          style: 'cancel',
+        },
+        {
+          text: 'OK',
+          onPress: () => {
+            console.log('OKが押されました');
+            navigation.navigate('Login');
+          },
+        },
+      ],
+      { cancelable: false }, // Androidでバックキーを無効化
+    );
   };
 
   const { width: SCREEN_W } = Dimensions.get('window');

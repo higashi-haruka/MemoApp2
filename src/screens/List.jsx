@@ -8,9 +8,14 @@ import {
   TouchableOpacity,
   ImageBackground,
   SectionList,
+  Alert,
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { useNavigation } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { db } from '../../firebase';
+import { collection, query, onSnapshot, orderBy, deleteDoc, doc } from 'firebase/firestore';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Modal from 'react-native-modal';
@@ -19,21 +24,24 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Fontisto from '@expo/vector-icons/Fontisto';
 
 //コンポーネント本体
-export default function List({ navigation }) {
+export default function List({ navigation, route }) {
+  // パラメータの取得
+  const userId = route.params.userId;
+
   //リスト詳細(ダミー)
   const [MEMO, setMEMO] = useState([
-    { id: '1', year: 2025, day: '10/14', title: 'example run1', run: 100, fuel: 5 },
-    { id: '2', year: 2025, day: '10/15', title: 'example run2', run: 150, fuel: 7.5 },
-    { id: '3', year: 2025, day: '10/16', title: 'example run3', run: 200, fuel: 10 },
-    { id: '4', year: 2025, day: '10/17', title: 'example run4', run: 250, fuel: 12.5 },
-    { id: '5', year: 2026, day: '10/14', title: 'example run1', run: 300, fuel: 15 },
-    { id: '6', year: 2026, day: '10/15', title: 'example run2', run: 350, fuel: 17.5 },
-    { id: '7', year: 2026, day: '10/16', title: 'example run3', run: 400, fuel: 20 },
-    { id: '8', year: 2026, day: '10/17', title: 'example run4', run: 150, fuel: 7.5 },
-    { id: '9', year: 2027, day: '10/14', title: 'example run1', run: 250, fuel: 12.5 },
-    { id: '10', year: 2027, day: '10/15', title: 'example run2', run: 300, fuel: 15 },
-    { id: '11', year: 2027, day: '10/16', title: 'example run3', run: 50, fuel: 2.5 },
-    { id: '12', year: 2027, day: '10/17', title: 'example run4', run: 400, fuel: 20 },
+    // { id: '1', year: 2025, day: '10/14', title: 'example run1', run: 100, fuel: 5 },
+    // { id: '2', year: 2025, day: '10/15', title: 'example run2', run: 150, fuel: 7.5 },
+    // { id: '3', year: 2025, day: '10/16', title: 'example run3', run: 200, fuel: 10 },
+    // { id: '4', year: 2025, day: '10/17', title: 'example run4', run: 250, fuel: 12.5 },
+    // { id: '5', year: 2026, day: '10/14', title: 'example run1', run: 300, fuel: 15 },
+    // { id: '6', year: 2026, day: '10/15', title: 'example run2', run: 350, fuel: 17.5 },
+    // { id: '7', year: 2026, day: '10/16', title: 'example run3', run: 400, fuel: 20 },
+    // { id: '8', year: 2026, day: '10/17', title: 'example run4', run: 150, fuel: 7.5 },
+    // { id: '9', year: 2027, day: '10/14', title: 'example run1', run: 250, fuel: 12.5 },
+    // { id: '10', year: 2027, day: '10/15', title: 'example run2', run: 300, fuel: 15 },
+    // { id: '11', year: 2027, day: '10/16', title: 'example run3', run: 50, fuel: 2.5 },
+    // { id: '12', year: 2027, day: '10/17', title: 'example run4', run: 400, fuel: 20 },
   ]);
 
   //合計値計算
@@ -105,6 +113,28 @@ export default function List({ navigation }) {
     });
   }, [sortOrder]);
 
+  // メモリストの取得
+  useEffect(() => {
+    // Firestoreのメモコレクションを参照
+    const memosCollectionRef = collection(db, 'users', userId, 'memos');
+    // データを日付で並び替えてクエリを作成
+    const memosQuery = query(memosCollectionRef, orderBy('date', 'desc'));
+
+    // Firestoreのリアルタイム更新を利用してデータを取得
+    const unsubscribe = onSnapshot(memosQuery, (querySnapshot) => {
+      // 取得したドキュメントを配列に変換
+      const docs = querySnapshot.docs.map((doc) => ({
+        ...doc.data(),
+        docId: doc.id,
+      }));
+      // 状態管理でメモリストを更新
+      setMEMO(docs);
+    });
+
+    // クリーンアップで購読を解除
+    return unsubscribe;
+  }, [userId]);
+
   //リストのレンダリング
   const renderItem = ({ item }) => {
     return (
@@ -116,7 +146,7 @@ export default function List({ navigation }) {
           }}
         >
           <View style={{ flexDirection: 'row' }}>
-            <Text style={styles.day}>{item.day}</Text>
+            <Text style={styles.day}>{item.date.day}</Text>
             <Text style={styles.memoTitle}>{item.title}</Text>
           </View>
         </TouchableOpacity>
@@ -135,12 +165,33 @@ export default function List({ navigation }) {
 
   //新規作成ボタン押下時
   const newMemo = () => {
-    navigation.navigate('Edit', { isNew: true });
+    navigation.navigate('Edit', { userId: 'test@mail.com' });
   };
+  //  { isNew: true },
 
   //logoutボタン押下時
   const logout = () => {
-    navigation.navigate('Login');
+    Alert.alert(
+      '確認', // タイトル
+      'ログアウトしますか？', // メッセージ
+      [
+        {
+          text: 'キャンセル',
+          onPress: () => {
+            console.log('キャンセルされました');
+          },
+          style: 'cancel',
+        },
+        {
+          text: 'OK',
+          onPress: () => {
+            console.log('OKが押されました');
+            navigation.navigate('Login');
+          },
+        },
+      ],
+      { cancelable: false }, // Androidでバックキーを無効化
+    );
   };
 
   //memoDetailボタン押下時
@@ -230,7 +281,17 @@ export default function List({ navigation }) {
           onDayPress={(day) => console.log(day.dateString)}
         />
       )}
-
+      <LinearGradient
+        colors={['rgba(255,255,255,0)', 'rgba(255,248,240,1)']} // 上は透明、下は白
+        style={{
+          height: 80,
+          position: 'absolute',
+          bottom: 230, // フッターの高さに合わせて調整
+          left: 0,
+          right: 0,
+        }}
+        pointerEvents='none' // タッチを透過させる
+      />
       <View style={styles.totalArea}>
         <Text style={styles.title}>TOTAL</Text>
         <View style={styles.totalDetail}>
@@ -266,7 +327,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   image: {
-    opacity: 0.5,
+    opacity: 0.7,
   },
   container: {
     flex: 1,
@@ -324,7 +385,7 @@ const styles = StyleSheet.create({
   menuContent: {
     marginTop: 56,
     marginRight: 12,
-    backgroundColor: '#b79063bd',
+    backgroundColor: '#e3fbffbd',
     borderRadius: 8,
     padding: 12,
     width: 160,
@@ -339,6 +400,10 @@ const styles = StyleSheet.create({
     display: 'flex',
     flexDirection: 'row',
     borderRadius: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 10,
   },
   day: {
     margin: 0,
@@ -359,7 +424,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 10,
   },
 
   title: {

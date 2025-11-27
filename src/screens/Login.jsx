@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,34 +7,82 @@ import {
   TouchableOpacity,
   Image,
   ImageBackground,
+  Keyboard,
+  Animated,
+  ScrollView,
+  KeyboardAvoidingView,
+  Alert,
 } from 'react-native';
+import { auth } from '../../firebase';
+
+// ログインと新規登録に使用するコンポーネント
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 
 //コンポーネント本体
 export default function Login({ navigation }) {
   // 状態管理
   const [count, setCount] = useState(0);
-  // useStateの宣言
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [isIdFocused, setIsIdFocused] = useState(false);
   const [isPassFocused, setIsPassFocused] = useState(false);
 
-  //loginボタン押下時
-  const login = () => {
-    navigation.navigate('List');
+  // ログインを行う関数
+  const login = async () => {
+    try {
+      // 登録処理の実行
+      await signInWithEmailAndPassword(auth, id, password);
+      console.log('ユーザー登録成功');
+      navigation.navigate('List', { userId: 'test@mail.com' });
+    } catch (err) {
+      // エラー時の処理
+      console.error('エラー:', err.code);
+      Alert.alert('エラー', '新規登録に失敗しました');
+    }
   };
 
-  // 例１
+  // ユーザの新規登録を行う関数
+  const createUser = async () => {
+    try {
+      // 登録処理の実行
+      await createUserWithEmailAndPassword(auth, id, password);
+      console.log('ユーザー登録成功');
+      navigation.navigate('List', { userId: 'test@mail.com' });
+    } catch (err) {
+      // エラー時の処理
+      console.error('エラー:', err.code);
+      Alert.alert('エラー', '新規登録に失敗しました');
+    }
+  };
+
+  // キーボードの表示・非表示を監視する
   useEffect(() => {
-    // 画面がレンダリングされた後、一度だけ実行される
-    console.log('一度しか実行されないよ！');
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, []);
 
-  // 例2
+  const logoSize = useRef(new Animated.Value(350)).current; // 初期サイズ
+  const logoMargin = useRef(new Animated.Value(100)).current; // 初期位置
+
+  // キーボードの表示・非表示に応じてアニメーションを実行
   useEffect(() => {
-    // 状態管理している「count」が更新されるたびに実行される
-    console.log(`count=${count}`);
-  }, [count]);
+    Animated.timing(logoSize, {
+      toValue: keyboardVisible ? 80 : 150, // キーボード出たら縮む
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+
+    Animated.timing(logoMargin, {
+      toValue: keyboardVisible ? 40 : 100, // 上に寄せる
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [keyboardVisible]);
 
   return (
     <ImageBackground
@@ -42,58 +90,64 @@ export default function Login({ navigation }) {
       style={styles.background}
       imageStyle={styles.image} // 画像自体のスタイル（オプション）
     >
-      {/* <View style={styles.container}> */}
-      {/* ボタンを押すたびにカウント+1 */}
-      {/* <Button onPress={() => setCount(count + 1)} title={'カウント'} /> */}
-      {/* </View> */}
-
-      <Image
-        source={require('../../assets/ridelog-logo-clear-removebg-preview.png')}
-        style={{ width: 350, height: 350 }}
-      />
-
-      <View style={styles.inputArea}>
-        <TextInput
-          onFocus={() => setIsIdFocused(true)}
-          onBlur={() => setIsIdFocused(false)}
-          style={[
-            styles.textInput,
-            {
-              borderColor: isIdFocused ? '#60a5fa' : '#d1d5db',
-              backgroundColor: isIdFocused ? '#eff6ff' : '#f9fafb',
-            },
-          ]}
-          value={id}
-          autoCorrect={false}
-          onChangeText={(text) => {
-            setId(text);
-          }}
-          placeholder='ID'
-        />
-        <TextInput
-          onFocus={() => setIsPassFocused(true)}
-          onBlur={() => setIsPassFocused(false)}
-          style={[
-            styles.textInput,
-            {
-              borderColor: isPassFocused ? '#60a5fa' : '#d1d5db',
-              backgroundColor: isPassFocused ? '#eff6ff' : '#f9fafb',
-            },
-          ]}
-          value={password}
-          autoCorrect={false}
-          onChangeText={(text) => {
-            setPassword(text);
-          }}
-          placeholder='PASSWORD'
-        />
-      </View>
-      <TouchableOpacity style={[styles.button, styles.loginButton]} onPress={login}>
-        <Text style={styles.loginText}>Login</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.button}>
-        <Text style={styles.createUserText}>New User？</Text>
-      </TouchableOpacity>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior='padding'>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+          keyboardShouldPersistTaps='handled'
+        >
+          <Animated.Image
+            source={require('../../assets/ridelog-logo-clear-removebg-preview.png')}
+            style={{
+              width: logoSize,
+              height: logoSize,
+              marginTop: logoMargin,
+              alignSelf: 'center',
+            }}
+          />
+          <View style={styles.inputArea}>
+            <TextInput
+              onFocus={() => setIsIdFocused(true)}
+              onBlur={() => setIsIdFocused(false)}
+              style={[
+                styles.textInput,
+                {
+                  borderColor: isIdFocused ? '#60a5fa' : '#d1d5db',
+                  backgroundColor: isIdFocused ? '#eff6ff' : '#f9fafb',
+                },
+              ]}
+              value={id}
+              autoCorrect={false}
+              onChangeText={(text) => {
+                setId(text);
+              }}
+              placeholder='ID'
+            />
+            <TextInput
+              onFocus={() => setIsPassFocused(true)}
+              onBlur={() => setIsPassFocused(false)}
+              style={[
+                styles.textInput,
+                {
+                  borderColor: isPassFocused ? '#60a5fa' : '#d1d5db',
+                  backgroundColor: isPassFocused ? '#eff6ff' : '#f9fafb',
+                },
+              ]}
+              value={password}
+              autoCorrect={false}
+              onChangeText={(text) => {
+                setPassword(text);
+              }}
+              placeholder='PASSWORD'
+            />
+          </View>
+          <TouchableOpacity style={[styles.button, styles.loginButton]} onPress={login}>
+            <Text style={styles.loginText}>Login</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.button} onPress={createUser}>
+            <Text style={styles.createUserText}>New User？</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </ImageBackground>
   );
 }
@@ -140,12 +194,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     height: 43,
     width: 300,
-    backgroundColor: '#d3c893ff',
+    backgroundColor: '#f7f7f7cf',
     borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#ccc',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 3,
   },
   loginButton: {
-    backgroundColor: '#977945ff',
+    backgroundColor: '#686868ff',
     marginBottom: 10,
+    borderColor: '#68686881',
   },
   loginText: {
     color: 'white', // 文字の色

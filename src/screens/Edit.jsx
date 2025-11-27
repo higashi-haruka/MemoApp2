@@ -7,13 +7,18 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   ScrollView,
-  Button,
+  ImageBackground,
   Platform,
   FlatList,
   Image,
   Alert,
 } from 'react-native';
 import { Checkbox } from 'react-native-paper';
+import moment from 'moment'; // 日付を扱うためのライブラリ
+
+import { db } from '../../firebase';
+import { addDoc, collection } from 'firebase/firestore'; // 保存に必要な関数
+
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Foundation from '@expo/vector-icons/Foundation';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -21,7 +26,52 @@ import 'react-native-get-random-values';
 import * as ImagePicker from 'expo-image-picker';
 import Modal from 'react-native-modal';
 
-export default function Egit({ navigation }) {
+export default function Egit({ navigation, route }) {
+  // パラメータの取得
+  const userId = route.params.userId;
+
+  const savedMemo = route.params.memo;
+
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(new Date());
+  const [show, setShow] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [run, setRun] = useState('');
+  const [fuel, setFuel] = useState('');
+  const [highway, setHighway] = useState(false);
+  const [selectedTags, setSelectedTags] = useState(new Set());
+  //画像リスト
+  const [items, setItems] = useState([]); // {id, uri, comment}
+
+  // 新規作成
+  const memoCreate = async () => {
+    const createDate = moment().format('YYYY-MM-DD HH:mm:ss'); // 現在の日付を取得
+    const tagArray = Array.from(selectedTags); // 配列へ変換
+    const imageData = items.map((item) => ({
+      uri: item.uri,
+      comment: item.comment,
+    }));
+    try {
+      const memosCollectionRef = collection(db, 'users', userId, 'memos'); // 保存先のコレクションを指定
+      await addDoc(memosCollectionRef, {
+        title,
+        createDate,
+        date,
+        from,
+        to,
+        run,
+        fuel,
+        highway,
+        tagArray,
+        imageData,
+      }); // データを Firestore に保存
+      navigation.goBack(); // 前の画面に戻る
+    } catch (err) {
+      console.error('新規メモ作成に失敗しました:', err); // エラーが発生した場合に表示
+    }
+  };
+
   // ヘッダーの設定
   useEffect(() => {
     navigation?.setOptions({
@@ -31,17 +81,14 @@ export default function Egit({ navigation }) {
             <TouchableOpacity onPress={back}>
               <Ionicons name='arrow-back-circle-outline' size={24} color='black' />
             </TouchableOpacity>
-            <TouchableOpacity onPress={confirm}>
+            <TouchableOpacity onPressIn={memoCreate}>
               <Ionicons name='checkbox-outline' size={24} color='black' />
             </TouchableOpacity>
           </View>
         );
       },
     });
-  }, [navigation]);
-
-  //表示フラグ
-  const [isVisible, setIsVisible] = useState(false);
+  }, [navigation, memoCreate]);
 
   //backボタン押下時
   const back = () => {
@@ -49,20 +96,10 @@ export default function Egit({ navigation }) {
     navigation.navigate('Detail');
   };
 
-  //confirmボタン押下時
-  const confirm = () => {
-    navigation.navigate('Detail');
-  };
-
-  const [date, setDate] = useState(new Date());
-  const [show, setShow] = useState(false);
-
   const onChange = (event, selectedDate) => {
     setShow(Platform.OS === 'ios'); // iOS はピッカーを残すことができる
     if (selectedDate) setDate(selectedDate);
   };
-
-  const [highway, setHighway] = useState(false);
 
   //タグ候補
   const [availableTags] = useState([
@@ -76,8 +113,6 @@ export default function Egit({ navigation }) {
     '備忘録',
   ]);
 
-  const [selectedTags, setSelectedTags] = useState(new Set());
-
   // タグのトグル関数
   const toggleTag = (tag) => {
     setSelectedTags((prev) => {
@@ -87,9 +122,6 @@ export default function Egit({ navigation }) {
       return next;
     });
   };
-
-  //画像リスト
-  const [items, setItems] = useState([]); // {id, uri, comment}
 
   //画像選択ボタン押下時
   const pickImage = async () => {
@@ -190,14 +222,36 @@ export default function Egit({ navigation }) {
           {/* TITLE */}
           <View style={styles.row}>
             <Text style={styles.label}>TITLE</Text>
-            <TextInput style={styles.input} placeholder='題' />
+            <TextInput
+              id='text_title'
+              style={styles.input}
+              value={title}
+              placeholder='題'
+              onChangeText={(t) => {
+                setTitle(t);
+              }}
+              autoCorrect={false}
+              autoCapitalize='none'
+              multiline={true}
+            />
           </View>
           {/* 日付 */}
           <View style={styles.row}>
             <Text style={styles.label}>DATE</Text>
 
             <Text>{date.toLocaleDateString()}</Text>
-            <Button title='日付選択' onPress={() => setShow(true)} />
+            <TouchableOpacity onPress={() => setShow(true)} activeOpacity={0.7}>
+              {' '}
+              <ImageBackground
+                source={require('../../assets/dot-button.png')} // ← ドット柄画像
+                resizeMode='repeat'
+                style={styles.showButton}
+              >
+                <Text style={{ color: '#333333d8', fontSize: 14, fontWeight: '500' }}>
+                  日付選択
+                </Text>
+              </ImageBackground>
+            </TouchableOpacity>
 
             {show && (
               <DateTimePicker
@@ -212,13 +266,35 @@ export default function Egit({ navigation }) {
           {/* FROM */}
           <View style={styles.row}>
             <Text style={styles.label}>FROM</Text>
-            <TextInput style={styles.input} placeholder='出発地' />
+            <TextInput
+              style={styles.input}
+              placeholder='出発地'
+              id='text_from'
+              value={from}
+              onChangeText={(t) => {
+                setFrom(t);
+              }}
+              autoCorrect={false}
+              autoCapitalize='none'
+              multiline={true}
+            />
           </View>
 
           {/* TO */}
           <View style={styles.row}>
             <Text style={styles.label}>TO</Text>
-            <TextInput style={styles.input} placeholder='到着地' />
+            <TextInput
+              style={styles.input}
+              placeholder='到着地'
+              id='text_from'
+              value={to}
+              onChangeText={(t) => {
+                setTo(t);
+              }}
+              autoCorrect={false}
+              autoCapitalize='none'
+              multiline={true}
+            />
           </View>
 
           {/* RUN + 単位 */}
@@ -229,6 +305,14 @@ export default function Egit({ navigation }) {
                 style={[styles.input, { flex: 1 }]}
                 keyboardType='numeric'
                 placeholder='距離'
+                id='text_run'
+                value={run}
+                onChangeText={(t) => {
+                  setRun(t);
+                }}
+                autoCorrect={false}
+                autoCapitalize='none'
+                multiline={true}
               />
               <Text style={styles.unit}>km</Text>
             </View>
@@ -242,6 +326,14 @@ export default function Egit({ navigation }) {
                 style={[styles.input, { flex: 1 }]}
                 keyboardType='numeric'
                 placeholder='消費量'
+                id='text_fuel'
+                value={fuel}
+                onChangeText={(t) => {
+                  setFuel(t);
+                }}
+                autoCorrect={false}
+                autoCapitalize='none'
+                multiline={true}
               />
               <Text style={styles.unit}>L</Text>
             </View>
@@ -254,6 +346,7 @@ export default function Egit({ navigation }) {
               <Checkbox
                 status={highway ? 'checked' : 'unchecked'}
                 onPress={() => setHighway((prev) => !prev)}
+                color='#333'
               />
             </View>
           </View>
@@ -310,7 +403,7 @@ export default function Egit({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#c3e0abff',
+    backgroundColor: '#edffffff',
   },
   headerArea: {
     flexShrink: 1,
@@ -332,6 +425,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: 10,
     fontSize: 16,
+    shadowColor: '#654321', // ブラウン系の影
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   unit: { marginLeft: 8, fontSize: 16, color: '#333' },
 
@@ -376,8 +473,9 @@ const styles = StyleSheet.create({
   },
 
   tagButtonActive: {
-    backgroundColor: '#c57b5bff', // 選択時の色
-    borderColor: '#c57b5bff',
+    backgroundColor: '#ffffffcb', // 選択時の色
+    borderColor: '#363636ff',
+    borderWidth: 2,
     elevation: 2,
   },
 
@@ -387,7 +485,7 @@ const styles = StyleSheet.create({
   },
 
   tagTextActive: {
-    color: '#fff',
+    color: '#373d3dff',
     fontWeight: '600',
   },
 
@@ -416,6 +514,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#eee',
     fontSize: 18, // 文字の大きさ
   },
+  showButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    overflow: 'hidden',
+    shadowColor: '#654321', // ブラウン系の影
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+  },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -423,17 +531,5 @@ const styles = StyleSheet.create({
     width: 300,
     backgroundColor: '#d3c893ff',
     borderRadius: 10,
-  },
-  loginButton: {
-    backgroundColor: '#c57b5bff',
-    marginBottom: 10,
-  },
-  loginText: {
-    color: 'white', // 文字の色
-    fontWeight: 'bold', // 文字の太さ
-    fontSize: 16,
-  },
-  createUserText: {
-    color: '#555',
   },
 });
