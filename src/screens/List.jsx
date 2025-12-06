@@ -9,6 +9,7 @@ import {
   ImageBackground,
   SectionList,
   Alert,
+  Dimensions,
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { useNavigation } from '@react-navigation/native';
@@ -28,33 +29,35 @@ export default function List({ navigation, route }) {
   // パラメータの取得
   const userId = route.params.userId;
 
-  //リスト詳細(ダミー)
-  const [MEMO, setMEMO] = useState([
-    // { id: '1', year: 2025, day: '10/14', title: 'example run1', run: 100, fuel: 5 },
-    // { id: '2', year: 2025, day: '10/15', title: 'example run2', run: 150, fuel: 7.5 },
-    // { id: '3', year: 2025, day: '10/16', title: 'example run3', run: 200, fuel: 10 },
-    // { id: '4', year: 2025, day: '10/17', title: 'example run4', run: 250, fuel: 12.5 },
-    // { id: '5', year: 2026, day: '10/14', title: 'example run1', run: 300, fuel: 15 },
-    // { id: '6', year: 2026, day: '10/15', title: 'example run2', run: 350, fuel: 17.5 },
-    // { id: '7', year: 2026, day: '10/16', title: 'example run3', run: 400, fuel: 20 },
-    // { id: '8', year: 2026, day: '10/17', title: 'example run4', run: 150, fuel: 7.5 },
-    // { id: '9', year: 2027, day: '10/14', title: 'example run1', run: 250, fuel: 12.5 },
-    // { id: '10', year: 2027, day: '10/15', title: 'example run2', run: 300, fuel: 15 },
-    // { id: '11', year: 2027, day: '10/16', title: 'example run3', run: 50, fuel: 2.5 },
-    // { id: '12', year: 2027, day: '10/17', title: 'example run4', run: 400, fuel: 20 },
-  ]);
+  //リスト詳細
+  const [MEMO, setMEMO] = useState([]); // Firestoreから取得した全件
+  const [keyword, setKeyword] = useState(''); // 表示用（検索結果 or 全件）
+  const [filtered, setFiltered] = useState(MEMO); // 検索結果を保持
+
+  const screenWidth = Dimensions.get('window').width;
+  const screenHight = Dimensions.get('window').height;
+
+  //カレンダー用データ変換
+  const markedDates = filtered.reduce((acc, event) => {
+    acc[event.date] = {
+      marked: true,
+      dotColor: 'blue',
+      customStyles: {
+        container: { backgroundColor: '#e0f7fa' },
+        text: { color: '#00796b', fontWeight: 'bold' },
+      },
+    };
+    return acc;
+  }, {});
+
+  //2桁表示関数
+  const pad = (n) => String(n).padStart(2, '0');
 
   //合計値計算
-  const totalDays = MEMO.length;
-  const totalRun = MEMO.reduce((sum, memo) => sum + memo.run, 0);
-  const totalFuel = MEMO.reduce((sum, memo) => sum + memo.fuel, 0);
+  const totalDays = filtered.length;
+  const totalRun = filtered.reduce((sum, memo) => sum + Number(memo.run), 0);
+  const totalFuel = filtered.reduce((sum, memo) => sum + Number(memo.fuel), 0);
   const avgFuelEfficiency = totalFuel > 0 ? (totalRun / totalFuel).toFixed(2) : 0;
-
-  //日付文字列をDateオブジェクトに変換する関数
-  const parseDay = (year, dayStr) => {
-    const [month, day] = dayStr.split('/').map(Number);
-    return new Date(year, month - 1, day);
-  };
 
   //年ごとにグループ化する関数
   const groupByYear = (items) => {
@@ -72,8 +75,8 @@ export default function List({ navigation, route }) {
         title: year,
         data: grouped[year].sort((a, b) =>
           sortOrder === 'asc'
-            ? parseDay(a.year, a.day) - parseDay(b.year, b.day)
-            : parseDay(b.year, b.day) - parseDay(a.year, a.day),
+            ? new Date(a.year, a.month, a.day) - new Date(b.year, b.month, b.day)
+            : new Date(b.year, b.month, b.day) - new Date(a.year, a.month, a.day),
         ),
       }));
   };
@@ -111,7 +114,7 @@ export default function List({ navigation, route }) {
         );
       },
     });
-  }, [sortOrder]);
+  }, [sortOrder, navigation]);
 
   // メモリストの取得
   useEffect(() => {
@@ -129,6 +132,7 @@ export default function List({ navigation, route }) {
       }));
       // 状態管理でメモリストを更新
       setMEMO(docs);
+      setFiltered(docs); // 初期表示は全件
     });
 
     // クリーンアップで購読を解除
@@ -142,11 +146,13 @@ export default function List({ navigation, route }) {
         <TouchableOpacity
           style={styles.item}
           onPress={() => {
-            memoDetail(item.id);
+            memoDetail(item);
           }}
         >
           <View style={{ flexDirection: 'row' }}>
-            <Text style={styles.day}>{item.date.day}</Text>
+            <Text style={styles.day}>
+              {pad(item.month)}/{pad(item.day)}
+            </Text>
             <Text style={styles.memoTitle}>{item.title}</Text>
           </View>
         </TouchableOpacity>
@@ -161,6 +167,8 @@ export default function List({ navigation, route }) {
   //searchボタン押下時
   const search = () => {
     console.log('searchボタンが押されました。');
+    const result = MEMO.filter((e) => e.title.toLowerCase().includes(keyword.toLowerCase()));
+    setFiltered(result);
   };
 
   //新規作成ボタン押下時
@@ -195,8 +203,7 @@ export default function List({ navigation, route }) {
   };
 
   //memoDetailボタン押下時
-  const memoDetail = (id) => {
-    console.log(id + '番のmemoDetailボタンが押されました。');
+  const memoDetail = (selected) => {
     try {
       console.log('navigation ready?', navigation && typeof navigation.navigate === 'function');
       // ガード: ナビゲータが未準備ならスキップしてログを残す
@@ -208,7 +215,7 @@ export default function List({ navigation, route }) {
         }
       }
       // 明示的に params を渡す（Detail 側で安全に受け取れるようにするため）
-      navigation.navigate('Detail', { id });
+      navigation.navigate('Detail', { userId: userId, memo: selected });
     } catch (err) {
       console.error('navigate threw', err);
     }
@@ -229,7 +236,12 @@ export default function List({ navigation, route }) {
         >
           <View style={styles.menuContent}>
             <View style={styles.searchArea}>
-              <TextInput style={styles.textInput} placeholder='search' />
+              <TextInput
+                style={styles.textInput}
+                placeholder='search'
+                value={keyword}
+                onChangeText={setKeyword}
+              />
               <Ionicons
                 style={styles.searchButton}
                 onPress={search}
@@ -265,7 +277,7 @@ export default function List({ navigation, route }) {
       {isListView === true ? (
         <SectionList
           style={styles.memoListArea}
-          sections={groupByYear(MEMO, sortOrder)}
+          sections={groupByYear(filtered, sortOrder)}
           renderItem={renderItem}
           keyExtractor={(item) => `${item.year}-${item.day}-${item.id}`}
           renderSectionHeader={({ section: { title } }) => (
@@ -275,10 +287,86 @@ export default function List({ navigation, route }) {
       ) : (
         <Calendar
           firstDay={0} // 0: 日曜始まり, 1: 月曜始まり
-          markedDates={{
-            '2025-10-22': { marked: true, dotColor: 'green' },
+          current={new Date().toISOString().split('T')[0]}
+          markedDates={markedDates}
+          showSixWeeks={true}
+          monthFormat='yyyy年 M月'
+          markingType='custom'
+          horizontal={true}
+          dayComponent={({ date, state }) => {
+            // filteredに該当日があるか確認
+            const hasMemo = filtered.some(
+              (e) => `${e.year}-${pad(e.month)}-${pad(e.day)}` === date.dateString,
+            );
+
+            return (
+              <TouchableOpacity
+                onPress={() => {
+                  const selectedEvents = filtered.filter(
+                    (e) => `${e.year}-${pad(e.month)}-${pad(e.day)}` === date.dateString,
+                  );
+                  if (selectedEvents.length > 0) {
+                    Alert.alert('記録', selectedEvents.map((e) => e.title).join('\n'), [
+                      {
+                        text: '閉じる',
+                        style: 'cancel',
+                      },
+                      {
+                        text: '詳細へ',
+                        onPress: () => {
+                          // ここで詳細画面へ遷移
+                          navigation.navigate('Detail', {
+                            userId: userId,
+                            memo: selectedEvents[0],
+                          });
+                        },
+                      },
+                    ]);
+                  } else {
+                    Alert.alert('記録なし', 'この日に記録はありません。');
+                  }
+                }}
+                style={{
+                  // borderRadius: 20,
+                  width: 'auto', // セルの幅に合わせる
+                  height: 70, // セルの高さに合わせる
+                  padding: 6,
+                  backgroundColor: hasMemo ? 'lightblue' : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      state === 'disabled' ? '#ccc' : state === 'today' ? 'blue' : 'transparent',
+                    fontWeight: hasMemo ? 'bold' : 'normal',
+                  }}
+                >
+                  {date.day}
+                </Text>
+              </TouchableOpacity>
+            );
           }}
-          onDayPress={(day) => console.log(day.dateString)}
+          style={{ height: screenHight * 0.6, width: screenWidth * 0.95 }}
+          theme={{
+            'stylesheet.calendar.main': {
+              monthView: {
+                flex: 1,
+                height: '100%',
+                justifyContent: 'space-around',
+              },
+              week: {
+                flex: 1,
+                marginVertical: 0,
+                flexDirection: 'row',
+                justifyContent: 'space-around',
+              },
+              dayContainer: {
+                borderColor: '#f5f5f5',
+                borderWidth: 1,
+                flex: 1,
+              },
+            },
+          }}
         />
       )}
       <LinearGradient

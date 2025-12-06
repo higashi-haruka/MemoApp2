@@ -5,7 +5,6 @@ import {
   View,
   TextInput,
   TouchableOpacity,
-  Image,
   ImageBackground,
   Keyboard,
   Animated,
@@ -190,6 +189,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#eee',
   },
   button: {
+    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
     height: 43,

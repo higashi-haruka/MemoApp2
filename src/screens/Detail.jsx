@@ -10,12 +10,133 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { Checkbox } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import SimpleLineIcons from '@expo/vector-icons/SimpleLineIcons';
 import Modal from 'react-native-modal';
+import { db } from '../../firebase';
+import { doc, deleteDoc } from 'firebase/firestore';
+import Svg, { Path } from 'react-native-svg';
 
-export default function Detail({ navigation }) {
+export default function Detail({ navigation, route }) {
+  const userId = route.params.userId;
+  const memo = route.params.memo;
+
+  // 日本の都道府県データ
+  const prefectures = [
+    { name: '北海道', x: 43.06431, y: 141.346879 },
+    { name: '青森県', x: 40.824589, y: 140.740548 },
+    { name: '岩手県', x: 39.703526, y: 141.152696 },
+    { name: '宮城県', x: 38.268579, y: 140.872072 },
+    { name: '秋田県', x: 39.718626, y: 140.102381 },
+    { name: '山形県', x: 38.240434, y: 140.36369 },
+    { name: '福島県', x: 37.750029, y: 140.467771 },
+    { name: '茨城県', x: 36.341737, y: 140.446824 },
+    { name: '栃木県', x: 36.565912, y: 139.883592 },
+    { name: '群馬県', x: 36.390688, y: 139.060453 },
+    { name: '埼玉県', x: 35.857033, y: 139.649012 },
+    { name: '千葉県', x: 35.60456, y: 140.123154 },
+    { name: '東京都', x: 35.689501, y: 139.691722 },
+    { name: '神奈川県', x: 35.447734, y: 139.642537 },
+    { name: '新潟県', x: 37.902451, y: 139.023245 },
+    { name: '富山県', x: 36.695265, y: 137.211305 },
+    { name: '石川県', x: 36.594606, y: 136.625669 },
+    { name: '福井県', x: 36.065209, y: 136.22172 },
+    { name: '山梨県', x: 35.664108, y: 138.568455 },
+    { name: '長野県', x: 36.651306, y: 138.180904 },
+    { name: '岐阜県', x: 35.391174, y: 136.723657 },
+    { name: '静岡県', x: 34.976944, y: 138.383056 },
+    { name: '愛知県', x: 35.180209, y: 136.906582 },
+    { name: '三重県', x: 34.730278, y: 136.508611 },
+    { name: '滋賀県', x: 35.004513, y: 135.868568 },
+    { name: '京都府', x: 35.021242, y: 135.755613 },
+    { name: '大阪府', x: 34.686344, y: 135.520037 },
+    { name: '兵庫県', x: 34.691257, y: 135.183078 },
+    { name: '奈良県', x: 34.685274, y: 135.832861 },
+    { name: '和歌山県', x: 34.226111, y: 135.1675 },
+    { name: '鳥取県', x: 35.503449, y: 134.238261 },
+    { name: '島根県', x: 35.472293, y: 133.05052 },
+    { name: '岡山県', x: 34.661739, y: 133.935032 },
+    { name: '広島県', x: 34.396558, y: 132.459646 },
+    { name: '山口県', x: 34.186041, y: 131.470654 },
+    { name: '徳島県', x: 34.065761, y: 134.559286 },
+    { name: '香川県', x: 34.340112, y: 134.043291 },
+    { name: '愛媛県', x: 33.841642, y: 132.765682 },
+    { name: '高知県', x: 33.559722, y: 133.531111 },
+    { name: '福岡県', x: 33.606389, y: 130.417968 },
+    { name: '佐賀県', x: 33.249351, y: 130.298792 },
+    { name: '長崎県', x: 32.75004, y: 129.867251 },
+    { name: '熊本県', x: 32.7898, y: 130.741584 },
+    { name: '大分県', x: 33.23813, y: 131.612645 },
+    { name: '宮崎県', x: 31.911034, y: 131.423887 },
+    { name: '鹿児島県', x: 31.560171, y: 130.558025 },
+    { name: '沖縄県', x: 26.212445, y: 127.680922 },
+  ];
+
+  const points = prefectures.map((p) => latLonToPixel(p.name, p.x, p.y, 340, 750));
+  const inputRoute = [memo.from, ...Object.values(memo.viaMap), memo.to];
+  const routePoints = inputRoute.map((name) => points.find((p) => p.name === name));
+  //.map((p) => rotatePoint(p.x, p.y, -30, 410 / 2, 1170 / 2));
+
+  // 緯度経度を画像上のピクセル座標に変換する関数
+  function latLonToPixel(name, lat, lon, imgWidth, imgHeight) {
+    const minLat = 27.0,
+      maxLat = 52.0;
+    const minLon = 128.0,
+      maxLon = 143.0;
+
+    const x = ((lon - minLon) / (maxLon - minLon)) * imgWidth;
+    const y = (1 - (lat - minLat) / (maxLat - minLat)) * imgHeight;
+    return { name, x, y };
+  }
+
+  function rotatePoint(x, y, angleDeg, centerX, centerY) {
+    const angleRad = (Math.PI / 180) * angleDeg;
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+
+    // 中心を基準に回転
+    const dx = x - centerX;
+    const dy = y - centerY;
+
+    const rx = dx * cos - dy * sin;
+    const ry = dx * sin + dy * cos;
+
+    return { x: rx + centerX, y: ry + centerY };
+  }
+
+  // スムーズな曲線を描画する関数
+  function buildPath(points) {
+    if (points.length < 2) return '';
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1];
+      const curr = points[i];
+      const cx = (prev.x + curr.x) / 2;
+      const cy = (prev.y + curr.y) / 2;
+      d += ` Q ${cx} ${cy}, ${curr.x} ${curr.y}`;
+    }
+    return d;
+  }
+
+  // 星を描画するコンポーネント
+  function SoftStar({ x, y, size = 12, color = '#fde68a' }) {
+    const r = size;
+    const spikes = 5;
+    const step = Math.PI / spikes;
+    let d = '';
+
+    for (let i = 0; i < 2 * spikes; i++) {
+      const radius = i % 2 === 0 ? r : r / 2;
+      const angle = i * step - Math.PI / 2;
+      const px = x + Math.cos(angle) * radius;
+      const py = y + Math.sin(angle) * radius;
+      d += `${i === 0 ? 'M' : 'Q'} ${px} ${py} ${px} ${py} `;
+    }
+    d += 'Z';
+
+    return <Path d={d} fill={color} />;
+  }
+
   //表示フラグ
   const [isVisible, setIsVisible] = useState(false);
 
@@ -40,13 +161,13 @@ export default function Detail({ navigation }) {
   //backボタン押下時
   const back = () => {
     console.log('backボタンが押されました。');
-    navigation.navigate('List');
+    navigation.navigate('List', { userId: 'test@mail.com' });
   };
 
   //編集ボタン押下時
   const editMemo = () => {
     console.log('編集ボタンが押されました。');
-    navigation.navigate('Edit', { isNew: false });
+    navigation.navigate('Edit', { userId: userId, memo: memo });
   };
 
   //削除ボタン押下時
@@ -65,13 +186,26 @@ export default function Detail({ navigation }) {
         {
           text: 'OK',
           onPress: () => {
-            console.log('OKが押されました');
-            navigation.navigate('List');
+            onDelete(memo.docId);
+            navigation.navigate('List', { userId: userId });
           },
         },
       ],
       { cancelable: false }, // Androidでバックキーを無効化
     );
+  };
+
+  // メモ削除関数
+  const onDelete = async (docId) => {
+    try {
+      // Firestore内の指定ドキュメントを参照
+      const docRef = doc(db, 'users', userId, 'memos', docId);
+      // ドキュメントを削除
+      await deleteDoc(docRef);
+      console.log('ドキュメントの削除に成功しました!');
+    } catch (error) {
+      console.error('ドキュメントの削除に失敗しました: ', error);
+    }
   };
 
   //logoutボタン押下時
@@ -103,23 +237,29 @@ export default function Detail({ navigation }) {
 
   const photos = [
     {
-      id: 'header',
       type: 'headerCell',
-      title: 'memoTitle',
-      date: '2025-10-26',
-      tags: ['ツーリング', '整備', '日常記録', '写真多め', '長いタグのサンプル', '短', '趣味'],
-      from: 'Tokyo',
-      to: 'Yokohama',
-      run: 120,
-      fuel: 8.5,
-      highway: true,
+      title: memo.title,
+      date: memo.year + '-' + memo.month + '-' + memo.day,
+      tags: memo.tagArray,
+      from: memo.from,
+      to: memo.to,
+      run: memo.run,
+      fuel: memo.fuel,
+      highway: memo.highway,
     },
-    { id: '1', uri: require('../../assets/icon.png'), text: 'Example1' },
-    { id: '2', uri: require('../../assets/icon.png'), text: 'Example2' },
-    { id: '3', uri: require('../../assets/icon.png'), text: 'Example3' },
-    { id: '4', uri: require('../../assets/icon.png'), text: 'Example4' },
-    { id: '5', uri: require('../../assets/icon.png'), text: 'Example3' },
-    { id: '6', uri: require('../../assets/icon.png'), text: 'Example4' },
+    // imageData を map して追加
+    ...memo.imageData.map((img, index) => {
+      const uriProp =
+        typeof img.uri === 'string' && (img.uri.startsWith('file://') || img.uri.startsWith('http'))
+          ? { uri: img.uri }
+          : img.uri;
+
+      return {
+        id: String(index + 1),
+        uri: uriProp,
+        text: img.comment || `Photo ${index + 1}`,
+      };
+    }),
   ];
 
   const NUM_COLUMNS = 2;
@@ -260,10 +400,33 @@ export default function Detail({ navigation }) {
 
       <View style={styles.screen}>
         <ImageBackground
-          source={require('../../assets/splash-icon.png')}
+          source={require('../../assets/jp-map.png')}
           style={styles.bg}
-          resizeMode='repeat'
+          resizeMode='cover'
         >
+          {/* 半透明のオーバーレイ */}
+          <View
+            style={{
+              ...StyleSheet.absoluteFillObject, // 画面全体に広げる
+              backgroundColor: 'rgba(255, 255, 255, 0.55)',
+            }}
+          />
+          <Svg style={StyleSheet.absoluteFill} height='100%' width='100%'>
+            {/* 曲線 */}
+            <Path d={buildPath(routePoints)} stroke='#2626265b' strokeWidth='3' fill='none' />
+            {routePoints.map((p, i) => (
+              <SoftStar
+                key={i}
+                x={p.x}
+                y={p.y}
+                size={i === 0 || i === routePoints.length - 1 ? 12 : 8}
+                color={
+                  i === 0 ? '#a7f3d0' : i === routePoints.length - 1 ? '#fffd95ff' : '#20202086'
+                }
+              />
+            ))}
+          </Svg>
+
           <FlatList
             data={photos}
             renderItem={renderItem}
@@ -415,7 +578,6 @@ const styles = StyleSheet.create({
   bg: { flex: 1 },
   itemContainer: {
     width: '50%',
-
     alignItems: 'center',
   },
   polaroidWrapper: {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,11 +13,11 @@ import {
   Image,
   Alert,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import { Checkbox } from 'react-native-paper';
 import moment from 'moment'; // 日付を扱うためのライブラリ
-
 import { db } from '../../firebase';
-import { addDoc, collection } from 'firebase/firestore'; // 保存に必要な関数
+import { doc, updateDoc, addDoc, collection } from 'firebase/firestore'; // 保存に必要な関数
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Foundation from '@expo/vector-icons/Foundation';
@@ -29,20 +29,99 @@ import Modal from 'react-native-modal';
 export default function Egit({ navigation, route }) {
   // パラメータの取得
   const userId = route.params.userId;
-
-  const savedMemo = route.params.memo;
-
+  const memo = route.params.memo;
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date());
   const [show, setShow] = useState(false);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [viaMap, setViaMap] = useState({});
   const [run, setRun] = useState('');
   const [fuel, setFuel] = useState('');
   const [highway, setHighway] = useState(false);
   const [selectedTags, setSelectedTags] = useState(new Set());
   //画像リスト
   const [items, setItems] = useState([]); // {id, uri, comment}
+
+  // 都道府県リスト
+  const prefectureList = [
+    '北海道',
+    '青森県',
+    '岩手県',
+    '宮城県',
+    '秋田県',
+    '山形県',
+    '福島県',
+    '茨城県',
+    '栃木県',
+    '群馬県',
+    '埼玉県',
+    '千葉県',
+    '東京都',
+    '神奈川県',
+    '新潟県',
+    '富山県',
+    '石川県',
+    '福井県',
+    '山梨県',
+    '長野県',
+    '岐阜県',
+    '静岡県',
+    '愛知県',
+    '三重県',
+    '滋賀県',
+    '京都府',
+    '大阪府',
+    '兵庫県',
+    '奈良県',
+    '和歌山県',
+    '鳥取県',
+    '島根県',
+    '岡山県',
+    '広島県',
+    '山口県',
+    '徳島県',
+    '香川県',
+    '愛媛県',
+    '高知県',
+    '福岡県',
+    '佐賀県',
+    '長崎県',
+    '熊本県',
+    '大分県',
+    '宮崎県',
+    '鹿児島県',
+    '沖縄県',
+  ];
+
+  // via 更新関数
+  function updateVia(index, value) {
+    setViaMap((prev) => ({ ...prev, [index]: value }));
+  }
+
+  // 既存メモの内容をフォームにセット
+  useEffect(() => {
+    // route.params があるか確認
+    const memo = route?.params?.memo;
+    if (!memo) return;
+
+    const parsedDate = memo.date
+      ? memo.date.toDate
+        ? memo.date.toDate()
+        : new Date(memo.date)
+      : new Date();
+
+    setTitle(memo.title ?? '');
+    setDate(parsedDate);
+    setFrom(memo.from ?? '');
+    setTo(memo.to ?? '');
+    setViaMap(memo.viaMap ?? {});
+    setRun(String(memo.run ?? ''));
+    setFuel(String(memo.fuel ?? ''));
+    setHighway(Boolean(memo.highway ?? false));
+    setSelectedTags(new Set(memo.tagArray ?? []));
+    setItems(memo.imageData ?? []);
+  }, [route?.params]);
 
   // 新規作成
   const memoCreate = async () => {
@@ -52,23 +131,54 @@ export default function Egit({ navigation, route }) {
       uri: item.uri,
       comment: item.comment,
     }));
+    // 日付のフォーマット
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+
     try {
-      const memosCollectionRef = collection(db, 'users', userId, 'memos'); // 保存先のコレクションを指定
-      await addDoc(memosCollectionRef, {
-        title,
-        createDate,
-        date,
-        from,
-        to,
-        run,
-        fuel,
-        highway,
-        tagArray,
-        imageData,
-      }); // データを Firestore に保存
-      navigation.goBack(); // 前の画面に戻る
+      //新規作成
+      if (!memo) {
+        const memosCollectionRef = collection(db, 'users', userId, 'memos'); // 保存先のコレクションを指定
+        await addDoc(memosCollectionRef, {
+          title,
+          createDate,
+          date,
+          year,
+          month,
+          day,
+          from,
+          viaMap,
+          to,
+          run,
+          fuel,
+          highway,
+          tagArray,
+          imageData,
+        }); // データを Firestore に保存
+      } else {
+        // 既存メモの更新処理
+        const docRef = doc(db, 'users', userId, 'memos', memo.docId);
+        await updateDoc(docRef, {
+          title,
+          createDate,
+          date,
+          year,
+          month,
+          day,
+          from,
+          viaMap,
+          to,
+          run,
+          fuel,
+          highway,
+          tagArray,
+          imageData,
+        });
+      }
+      navigation.navigate('List', { userId: userId }); // 前の画面に戻る
     } catch (err) {
-      console.error('新規メモ作成に失敗しました:', err); // エラーが発生した場合に表示
+      console.error('メモ登録/更新に失敗しました:', err.stack); // エラーが発生した場合に表示
     }
   };
 
@@ -93,7 +203,7 @@ export default function Egit({ navigation, route }) {
   //backボタン押下時
   const back = () => {
     console.log('backボタンが押されました。');
-    navigation.navigate('Detail');
+    navigation.goBack();
   };
 
   const onChange = (event, selectedDate) => {
@@ -238,10 +348,8 @@ export default function Egit({ navigation, route }) {
           {/* 日付 */}
           <View style={styles.row}>
             <Text style={styles.label}>DATE</Text>
-
             <Text>{date.toLocaleDateString()}</Text>
             <TouchableOpacity onPress={() => setShow(true)} activeOpacity={0.7}>
-              {' '}
               <ImageBackground
                 source={require('../../assets/dot-button.png')} // ← ドット柄画像
                 resizeMode='repeat'
@@ -263,38 +371,85 @@ export default function Egit({ navigation, route }) {
               />
             )}
           </View>
+
           {/* FROM */}
           <View style={styles.row}>
             <Text style={styles.label}>FROM</Text>
-            <TextInput
-              style={styles.input}
-              placeholder='出発地'
-              id='text_from'
-              value={from}
-              onChangeText={(t) => {
-                setFrom(t);
+            <View style={[styles.input, { height: 50, lineHeight: 20 }]}>
+              <Picker selectedValue={from} onValueChange={setFrom}>
+                {prefectureList.map((p) => (
+                  <Picker.Item key={p} label={p} value={p} style={{ fontSize: 14 }} />
+                ))}
+              </Picker>
+            </View>
+          </View>
+
+          {/* VIA */}
+          {Object.entries(viaMap).map(([index, value]) => (
+            <View style={styles.row}>
+              <Text style={styles.label}>VIA</Text>
+              <View style={[styles.input, { height: 50, lineHeight: 20 }]}>
+                <Picker
+                  key={`via-${index}`}
+                  selectedValue={value}
+                  onValueChange={(v) => updateVia(index, v)}
+                >
+                  {prefectureList.map((p) => (
+                    <Picker.Item key={p} label={p} value={p} style={{ fontSize: 14 }} />
+                  ))}
+                </Picker>
+              </View>
+            </View>
+          ))}
+
+          <View style={styles.row}>
+            <TouchableOpacity
+              onPress={() => {
+                const nextIndex = Object.keys(viaMap).length;
+                setViaMap((prev) => ({ ...prev, [nextIndex]: '' }));
               }}
-              autoCorrect={false}
-              autoCapitalize='none'
-              multiline={true}
-            />
+            >
+              <ImageBackground
+                source={require('../../assets/dot-button.png')} // ← ドット柄画像
+                resizeMode='repeat'
+                style={styles.showButton}
+              >
+                <Text style={{ color: '#333333d8', fontSize: 14, fontWeight: '500' }}>
+                  中継地を追加
+                </Text>
+              </ImageBackground>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                const keys = Object.keys(viaMap);
+                const last = keys[keys.length - 1];
+                const newMap = { ...viaMap };
+                delete newMap[last];
+                setViaMap(newMap);
+              }}
+            >
+              <ImageBackground
+                source={require('../../assets/dot-button.png')} // ← ドット柄画像
+                resizeMode='repeat'
+                style={styles.showButton}
+              >
+                <Text style={{ color: '#333333d8', fontSize: 14, fontWeight: '500' }}>
+                  最後の中継地を削除
+                </Text>
+              </ImageBackground>
+            </TouchableOpacity>
           </View>
 
           {/* TO */}
           <View style={styles.row}>
             <Text style={styles.label}>TO</Text>
-            <TextInput
-              style={styles.input}
-              placeholder='到着地'
-              id='text_from'
-              value={to}
-              onChangeText={(t) => {
-                setTo(t);
-              }}
-              autoCorrect={false}
-              autoCapitalize='none'
-              multiline={true}
-            />
+            <View style={[styles.input, { height: 50, lineHeight: 20 }]}>
+              <Picker selectedValue={to} onValueChange={setTo}>
+                {prefectureList.map((p) => (
+                  <Picker.Item key={p} label={p} value={p} style={{ fontSize: 14 }} />
+                ))}
+              </Picker>
+            </View>
           </View>
 
           {/* RUN + 単位 */}
@@ -420,7 +575,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, width: '100%' },
   label: { width: 88, fontSize: 16, color: '#333' },
   input: {
-    height: 44,
+    height: 40,
     backgroundColor: '#fff',
     borderRadius: 6,
     paddingHorizontal: 10,
@@ -429,6 +584,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 5,
+    color: '#333',
+    width: 150,
   },
   unit: { marginLeft: 8, fontSize: 16, color: '#333' },
 
@@ -515,6 +672,7 @@ const styles = StyleSheet.create({
     fontSize: 18, // 文字の大きさ
   },
   showButton: {
+    marginLeft: 12,
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
